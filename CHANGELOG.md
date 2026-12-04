@@ -69,6 +69,7 @@ Ref: https://keepachangelog.com/en/1.1.0/
 
 ### Features
 
+* (rpc) \#28 Support geth-style state overrides as the optional 3rd parameter on `eth_estimateGas`, forwarding them in `EthCallRequest.Overrides` (matching `eth_call`).
 * (docs) \#16 `docs/gas-used-semantics.md` documents how `gasUsed`, `cumulativeGasUsed` and `effectiveGasPrice` relate to the fees Injective charges; gas reporting is unchanged.
 * (cli) \#16 Added `migrate ante-failed-txs` to repair existing indexes: offline scan of local state, verification of candidate heights against block results, and resync of affected heights only. See `docs/migrations/ante-failed-txs.md`.
 
