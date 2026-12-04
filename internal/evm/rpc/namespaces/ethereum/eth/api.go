@@ -74,7 +74,7 @@ type EthereumAPI interface {
 	// Returns information on the Ethereum network and internal settings.
 	ProtocolVersion() hexutil.Uint
 	GasPrice(ctx context.Context) (*hexutil.Big, error)
-	EstimateGas(ctx context.Context, args rpctypes.TransactionArgs, blockNrOptional *rpctypes.BlockNumber) (hexutil.Uint64, error)
+	EstimateGas(ctx context.Context, args rpctypes.TransactionArgs, blockNrOptional *rpctypes.BlockNumber, overrides *json.RawMessage) (hexutil.Uint64, error)
 	FeeHistory(ctx context.Context, blockCount math.HexOrDecimal64, lastBlock rpc.BlockNumber, rewardPercentiles []float64) (*rpctypes.FeeHistoryResult, error)
 	MaxPriorityFeePerGas(ctx context.Context) (*hexutil.Big, error)
 	ChainId() (*hexutil.Big, error)
@@ -312,10 +312,10 @@ func (e *PublicAPI) GasPrice(ctx context.Context) (*hexutil.Big, error) {
 }
 
 // EstimateGas returns an estimate of gas usage for the given smart contract call.
-func (e *PublicAPI) EstimateGas(ctx context.Context, args rpctypes.TransactionArgs, blockNrOptional *rpctypes.BlockNumber) (hexutil.Uint64, error) {
+func (e *PublicAPI) EstimateGas(ctx context.Context, args rpctypes.TransactionArgs, blockNrOptional *rpctypes.BlockNumber, overrides *json.RawMessage) (hexutil.Uint64, error) {
 	defer gotracer.Trace(&ctx)()
 	e.logger.Debug("eth_estimateGas")
-	return e.backend.WithContext(ctx).EstimateGas(args, blockNrOptional)
+	return e.backend.WithContext(ctx).EstimateGas(args, blockNrOptional, overrides)
 }
 
 func (e *PublicAPI) FeeHistory(ctx context.Context, blockCount math.HexOrDecimal64,
