@@ -86,7 +86,7 @@ jobs:
           ref: refs/pull/${{ steps.pr.outputs.number }}/head
           fetch-depth: 0
           # Authenticate the private base fetch for that command only; never
-          # leave the repository token available to the unsandboxed review.
+          # leave the repository token on disk for the review to reach.
           persist-credentials: false
 
       - name: Fetch pull request base
@@ -159,11 +159,11 @@ jobs:
       # command is run separately because the action's prompt input maps to
       # `codex exec`, while /review maps to `codex exec review --base`.
       - name: Set up Codex
-        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           responses-api-endpoint: ${{ secrets.OPENAI_RESPONSES_API_ENDPOINT }}
-          codex-version: 0.172.0
+          codex-version: 0.177.4
           codex-home: ${{ runner.temp }}/codex-review-home
           safety-strategy: unsafe
 
@@ -186,11 +186,12 @@ jobs:
           echo "::stop-commands::${stop_token}"
           codex exec review \
             --base "$BASE_REMOTE_REF" \
-            --model gpt-6.2-sol \
-            --config 'review_model="gpt-6.2-sol"' \
+            --model gpt-6.3-astra \
+            --config 'review_model="gpt-6.3-astra"' \
             --config 'model_reasoning_effort="xhigh"' \
+            --config 'sandbox_mode="read-only"' \
+            --config 'approval_policy="never"' \
             --ephemeral \
-            --dangerously-bypass-approvals-and-sandbox \
             --output-last-message "$output_file"
           echo "::${stop_token}::"
 
