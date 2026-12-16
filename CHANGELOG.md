@@ -75,6 +75,7 @@ Ref: https://keepachangelog.com/en/1.1.0/
 
 ### Security
 
+* (debug) \#30 The `debug` namespace serves only chain data: `debug_traceTransaction`, `debug_traceBlockByNumber`, `debug_traceBlockByHash`, `debug_traceCall`, `debug_storageRangeAt`, `debug_getHeaderRlp` and `debug_getBlockRlp`. The profiling, Go trace and runtime methods inherited from geth (`debug_writeBlockProfile`, `debug_startCPUProfile`, `debug_goTrace`, `debug_setGCPercent`, `debug_stacks`, …) are removed, as are `debug_printBlock` and `debug_intermediateRoots`. Several of them created a file at any path the caller named. The e2e benchmark's `WEB3INJ_BENCH_CPU_PROFILE` and `WEB3INJ_BENCH_MEM_PROFILE` options used them and are removed; use `WEB3INJ_DEBUG_CPU_PROFILE_PATH` to profile the gateway process.
 * (rpc) \#22 Close a WebSocket connection as soon as any response to it cannot be written. Before, the read loop kept serving requests already buffered on the socket of a peer that could not receive them: each pipelined `eth_subscribe` opened another subscription and every other request was proxied to the JSON-RPC server.
 * (rpc) \#21 Failed non-EVM txs no longer shift `transactionIndex` of later EVM logs in the block. A failed tx now counts as a failed Ethereum tx only when it has the `evm` or `undefined` codespace and its log ends with the EVM VM error JSON.
 
