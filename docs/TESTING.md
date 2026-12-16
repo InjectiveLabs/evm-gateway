@@ -191,9 +191,7 @@ These env vars tune the benchmark runner:
 
 `WEB3INJ_VIRTUALIZE_COSMOS_EVENTS=true` starts the benchmark gateway with native Cosmos event virtualization enabled. Benchmark reports include `environment.virtualize_cosmos_events` and `gateway.sync_duration_seconds`.
 
-`WEB3INJ_BENCH_CPU_PROFILE=1` starts `debug_startCPUProfile` immediately before the measured benchmark phase and stops it after the phase completes. The default profile path is `cpu.pprof` in the benchmark output directory. Override it with `WEB3INJ_BENCH_CPU_PROFILE_PATH`.
-
-`WEB3INJ_BENCH_MEM_PROFILE=1` writes heap profiles immediately before and after the measured benchmark phase. The default paths are `heap_before.pprof` and `heap_after.pprof` in the benchmark output directory. Override them with `WEB3INJ_BENCH_MEM_PROFILE_BEFORE_PATH` and `WEB3INJ_BENCH_MEM_PROFILE_AFTER_PATH`. Use `go tool pprof -alloc_space` or `go tool pprof -alloc_objects` to inspect allocation pressure.
+The gateway no longer serves profiling RPC methods, so the benchmark cannot profile only its measured phase. To profile a benchmark run, set `WEB3INJ_DEBUG_CPU_PROFILE_PATH` for the gateway process: it writes a CPU profile of the whole process, sync included, and closes it on shutdown.
 
 `WEB3INJ_E2E_MIN_GAS_PRICE` defaults to `160000000inj`, matching the current local Injective devnet minimum gas price.
 
@@ -428,8 +426,6 @@ Strict response parity currently covers:
 - `debug_traceCall`
 - `debug_getHeaderRlp`
 - `debug_getBlockRlp`
-- `debug_printBlock`
-- `debug_intermediateRoots`
 
 Batch parity currently covers mixed requests from:
 
@@ -440,32 +436,19 @@ Batch parity currently covers mixed requests from:
 
 See `e2e/rpc_parity_test.go` for the exact request sets.
 
-## Gateway-Only Debug Smoke Coverage
+## Debug Namespace Allowlist
 
-These methods are exercised on the gateway itself, not compared against `injectived` response-for-response:
+The gateway serves only these debug methods, all read-only chain data:
 
-- `debug_gcStats`
-- `debug_memStats`
-- `debug_stacks`
-- `debug_setGCPercent`
-- `debug_setBlockProfileRate`
-- `debug_setMutexProfileFraction`
-- `debug_freeOSMemory`
-- `debug_writeBlockProfile`
-- `debug_writeMemProfile`
-- `debug_writeMutexProfile`
-- `debug_blockProfile`
-- `debug_mutexProfile`
-- `debug_cPUProfile`
-- `debug_goTrace`
-- `debug_startCPUProfile`
-- `debug_stopCPUProfile`
-- `debug_startGoTrace`
-- `debug_stopGoTrace`
+- `debug_traceTransaction`
+- `debug_traceBlockByNumber`
+- `debug_traceBlockByHash`
+- `debug_traceCall`
+- `debug_storageRangeAt`
+- `debug_getHeaderRlp`
+- `debug_getBlockRlp`
 
-Important naming detail:
-
-- `CPUProfile` is registered by go-ethereum RPC reflection as `debug_cPUProfile`, not `debug_cpuProfile`.
+go-ethereum's RPC server registers every exported method of the debug `API` type, so the allowlist is the type's method set. `TestAPIExposesOnlyChainDataMethods` pins it. The parity test also checks that the removed profiling, Go trace, runtime tuning, `debug_printBlock` and `debug_intermediateRoots` methods return `-32601` and write no files.
 
 ## Debug RPC Source Selection
 

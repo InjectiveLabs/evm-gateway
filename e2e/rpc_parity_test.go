@@ -249,7 +249,7 @@ func TestRPCParityAgainstLiveSource(t *testing.T) {
 	debugSourceRPC := resolveDebugSourceRPC(t, sourceRPC)
 	state := prepareExpandedParityState(t, ctx, sourceRPC, accountsPath, ethChainID, seedAccountsNum, txs, contractAddresses)
 	runExtendedNamespaceParity(t, sourceRPC, debugSourceRPC, proc.RPCURL(), state)
-	runGatewayOnlyDebugCoverage(t, proc.RPCURL())
+	assertRemovedDebugMethodsUnavailable(t, proc.RPCURL())
 	warmOfflineParityFixtures(t, proc.RPCURL(), state)
 
 	st, err := proc.Status(ctx)
@@ -487,8 +487,6 @@ func runExtendedNamespaceParity(
 		{method: "debug_traceCall", params: []interface{}{state.CallArgs, "latest", map[string]interface{}{"tracer": "callTracer"}}},
 		{method: "debug_getHeaderRlp", params: []interface{}{state.SampleBlockTag}},
 		{method: "debug_getBlockRlp", params: []interface{}{state.SampleBlockTag}},
-		{method: "debug_printBlock", params: []interface{}{state.SampleBlockTag}},
-		{method: "debug_intermediateRoots", params: []interface{}{state.SampleTx.Hash, map[string]interface{}{}}},
 	} {
 		compareRPCResponseParity(t, debugSourceRPC, gatewayRPC, tc.method, tc.params)
 	}
@@ -531,89 +529,54 @@ func warmOfflineParityFixtures(t *testing.T, gatewayRPC string, state expandedPa
 	}
 }
 
-func runGatewayOnlyDebugCoverage(t *testing.T, gatewayRPC string) {
+// assertRemovedDebugMethodsUnavailable checks that the gateway serves no debug
+// method beyond chain data. The removed profiling methods wrote to any path the
+// caller named, as the gateway's user.
+func assertRemovedDebugMethodsUnavailable(t *testing.T, gatewayRPC string) {
 	t.Helper()
 
 	debugDir := t.TempDir()
-
-	var gcStats map[string]interface{}
-	if err := rpcCall(context.Background(), gatewayRPC, "debug_gcStats", []interface{}{}, &gcStats); err != nil {
-		t.Fatalf("gateway debug_gcStats failed: %v", err)
-	}
-	if len(gcStats) == 0 {
-		t.Fatal("gateway debug_gcStats returned empty object")
-	}
-
-	var memStats map[string]interface{}
-	if err := rpcCall(context.Background(), gatewayRPC, "debug_memStats", []interface{}{}, &memStats); err != nil {
-		t.Fatalf("gateway debug_memStats failed: %v", err)
-	}
-	if len(memStats) == 0 {
-		t.Fatal("gateway debug_memStats returned empty object")
-	}
-
-	var stacks string
-	if err := rpcCall(context.Background(), gatewayRPC, "debug_stacks", []interface{}{}, &stacks); err != nil {
-		t.Fatalf("gateway debug_stacks failed: %v", err)
-	}
-	if !strings.Contains(stacks, "goroutine") {
-		t.Fatalf("gateway debug_stacks returned unexpected content: %q", stacks)
-	}
-
-	var prevGCPercent int
-	if err := rpcCall(context.Background(), gatewayRPC, "debug_setGCPercent", []interface{}{100}, &prevGCPercent); err != nil {
-		t.Fatalf("gateway debug_setGCPercent failed: %v", err)
-	}
-	expectRPCSuccess(t, gatewayRPC, "debug_setGCPercent", []interface{}{prevGCPercent})
-	expectRPCSuccess(t, gatewayRPC, "debug_setBlockProfileRate", []interface{}{1})
-	expectRPCSuccess(t, gatewayRPC, "debug_setBlockProfileRate", []interface{}{0})
-	expectRPCSuccess(t, gatewayRPC, "debug_setMutexProfileFraction", []interface{}{1})
-	expectRPCSuccess(t, gatewayRPC, "debug_setMutexProfileFraction", []interface{}{0})
-	expectRPCSuccess(t, gatewayRPC, "debug_freeOSMemory", []interface{}{})
-
-	writeProfilePath := func(name string) string {
+	profilePath := func(name string) string {
 		return filepath.Join(debugDir, name)
 	}
 
 	for _, tc := range []struct {
 		method string
 		params []interface{}
-		path   string
 	}{
-		{method: "debug_writeBlockProfile", params: []interface{}{writeProfilePath("block.pprof")}, path: writeProfilePath("block.pprof")},
-		{method: "debug_writeMemProfile", params: []interface{}{writeProfilePath("heap.pprof")}, path: writeProfilePath("heap.pprof")},
-		{method: "debug_writeMutexProfile", params: []interface{}{writeProfilePath("mutex.pprof")}, path: writeProfilePath("mutex.pprof")},
-		{method: "debug_blockProfile", params: []interface{}{writeProfilePath("block_timed.pprof"), 1}, path: writeProfilePath("block_timed.pprof")},
-		{method: "debug_mutexProfile", params: []interface{}{writeProfilePath("mutex_timed.pprof"), 1}, path: writeProfilePath("mutex_timed.pprof")},
-		{method: "debug_cPUProfile", params: []interface{}{writeProfilePath("cpu.pprof"), 1}, path: writeProfilePath("cpu.pprof")},
-		{method: "debug_goTrace", params: []interface{}{writeProfilePath("trace.out"), 1}, path: writeProfilePath("trace.out")},
+		{method: "debug_gcStats", params: []interface{}{}},
+		{method: "debug_memStats", params: []interface{}{}},
+		{method: "debug_stacks", params: []interface{}{}},
+		{method: "debug_setGCPercent", params: []interface{}{100}},
+		{method: "debug_setBlockProfileRate", params: []interface{}{0}},
+		{method: "debug_setMutexProfileFraction", params: []interface{}{0}},
+		{method: "debug_freeOSMemory", params: []interface{}{}},
+		{method: "debug_writeBlockProfile", params: []interface{}{profilePath("block.pprof")}},
+		{method: "debug_writeMemProfile", params: []interface{}{profilePath("heap.pprof")}},
+		{method: "debug_writeMutexProfile", params: []interface{}{profilePath("mutex.pprof")}},
+		{method: "debug_blockProfile", params: []interface{}{profilePath("block_timed.pprof"), 0}},
+		{method: "debug_mutexProfile", params: []interface{}{profilePath("mutex_timed.pprof"), 0}},
+		{method: "debug_cPUProfile", params: []interface{}{profilePath("cpu.pprof"), 0}},
+		{method: "debug_goTrace", params: []interface{}{profilePath("trace.out"), 0}},
+		{method: "debug_startCPUProfile", params: []interface{}{profilePath("cpu_manual.pprof")}},
+		{method: "debug_stopCPUProfile", params: []interface{}{}},
+		{method: "debug_startGoTrace", params: []interface{}{profilePath("trace_manual.out")}},
+		{method: "debug_stopGoTrace", params: []interface{}{}},
+		{method: "debug_printBlock", params: []interface{}{"latest"}},
+		{method: "debug_intermediateRoots", params: []interface{}{"0x0000000000000000000000000000000000000000000000000000000000000000", map[string]interface{}{}}},
 	} {
-		expectRPCSuccess(t, gatewayRPC, tc.method, tc.params)
-		assertFileWritten(t, tc.path)
+		resp := mustRPCCallResponse(t, gatewayRPC, tc.method, tc.params)
+		if resp.Error == nil || resp.Error.Code != -32601 {
+			t.Fatalf("%s: got %+v, want method not found (-32601)", tc.method, resp.Error)
+		}
 	}
 
-	cpuProfilePath := writeProfilePath("cpu_manual.pprof")
-	expectRPCSuccess(t, gatewayRPC, "debug_startCPUProfile", []interface{}{cpuProfilePath})
-	time.Sleep(200 * time.Millisecond)
-	expectRPCSuccess(t, gatewayRPC, "debug_stopCPUProfile", []interface{}{})
-	assertFileWritten(t, cpuProfilePath)
-
-	goTracePath := writeProfilePath("trace_manual.out")
-	expectRPCSuccess(t, gatewayRPC, "debug_startGoTrace", []interface{}{goTracePath})
-	time.Sleep(200 * time.Millisecond)
-	expectRPCSuccess(t, gatewayRPC, "debug_stopGoTrace", []interface{}{})
-	assertFileWritten(t, goTracePath)
-}
-
-func assertFileWritten(t *testing.T, path string) {
-	t.Helper()
-
-	info, err := os.Stat(path)
+	entries, err := os.ReadDir(debugDir)
 	if err != nil {
-		t.Fatalf("expected debug artifact %s to exist: %v", path, err)
+		t.Fatalf("read debug dir: %v", err)
 	}
-	if info.Size() == 0 {
-		t.Fatalf("expected debug artifact %s to be non-empty", path)
+	if len(entries) != 0 {
+		t.Fatalf("removed debug methods wrote %d files to %s", len(entries), debugDir)
 	}
 }
 
