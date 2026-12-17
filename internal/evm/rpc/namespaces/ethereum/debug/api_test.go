@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"os"
 	"reflect"
 	"sort"
 	"strings"
@@ -86,5 +87,13 @@ func TestRemovedDebugMethodsAreNotServed(t *testing.T) {
 				t.Fatalf("%s: unexpected error text %q", tc.method, err.Error())
 			}
 		})
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read temp dir: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("removed debug methods wrote %d files to %s", len(entries), dir)
 	}
 }

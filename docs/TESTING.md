@@ -176,14 +176,10 @@ These env vars tune the benchmark runner:
 - `WEB3INJ_BENCH_MIN_NOFILE`
 - `WEB3INJ_BENCH_STRICT_CACHE_ONLY`
 - `WEB3INJ_BENCH_OFFLINE_AFTER_SYNC`
-- `WEB3INJ_BENCH_CPU_PROFILE`
-- `WEB3INJ_BENCH_CPU_PROFILE_PATH`
-- `WEB3INJ_BENCH_MEM_PROFILE`
-- `WEB3INJ_BENCH_MEM_PROFILE_BEFORE_PATH`
-- `WEB3INJ_BENCH_MEM_PROFILE_AFTER_PATH`
 - `WEB3INJ_BENCH_OUTPUT_DIR`
 - `WEB3INJ_VIRTUALIZE_COSMOS_EVENTS`
 - `WEB3INJ_E2E_MIN_GAS_PRICE`
+- `WEB3INJ_DEBUG_CPU_PROFILE_PATH`
 
 `WEB3INJ_BENCH_STRICT_CACHE_ONLY=1` fails the benchmark if cache lookups fall back to live RPC/gRPC during the measured phase.
 
@@ -191,7 +187,7 @@ These env vars tune the benchmark runner:
 
 `WEB3INJ_VIRTUALIZE_COSMOS_EVENTS=true` starts the benchmark gateway with native Cosmos event virtualization enabled. Benchmark reports include `environment.virtualize_cosmos_events` and `gateway.sync_duration_seconds`.
 
-The gateway no longer serves profiling RPC methods, so the benchmark cannot profile only its measured phase. To profile a benchmark run, set `WEB3INJ_DEBUG_CPU_PROFILE_PATH` for the gateway process: it writes a CPU profile of the whole process, sync included, and closes it on shutdown.
+The gateway no longer serves profiling RPC methods, so the benchmark cannot profile only its measured phase. To profile a benchmark run, set `WEB3INJ_DEBUG_CPU_PROFILE_PATH` to an absolute path (for example, `/tmp/evm-gateway-cpu.pprof`): `startGateway` runs in a temporary directory removed during test cleanup, so relative paths will be deleted. It writes a CPU profile of the whole gateway process, sync included, and closes it on shutdown; with `WEB3INJ_BENCH_OFFLINE_AFTER_SYNC=1`, the second offline gateway process overwrites the sync profile at the same path.
 
 `WEB3INJ_E2E_MIN_GAS_PRICE` defaults to `160000000inj`, matching the current local Injective devnet minimum gas price.
 
